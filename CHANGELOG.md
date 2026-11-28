@@ -1,5 +1,9 @@
 # Vista 更新记录
 
+## 1.0.1
+
+- 公开页页脚显示 “Theme by Vista”，点击 Vista 可访问主题仓库。
+
 ## 1.0.0
 
 - 首个独立发行版，基于 Horizon 1.10.0 和 timerring 的分组图标改动。
