@@ -1,0 +1,9 @@
+{
+  "name": "Vista",
+  "short": "vista",
+  "description": "Komari 公开监控主题，支持供应商分组图标、地区筛选、流量周期及延迟探针。A Komari dashboard with provider icons, region filters, traffic cycles and latency monitoring.",
+  "author": "Dowsion, timerring",
+  "version": "1.0.0",
+  "url": "https://github.com/timerring/komari-theme-vista",
+  "preview": "preview.png"
+}
