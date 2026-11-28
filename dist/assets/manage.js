@@ -168,9 +168,10 @@
           field(Z('默认排序维度', 'Default sort'), select('homeSortField', sortOpts), Z('首次访问时的初始排序；访客可临时切换。', 'Initial order for new visitors.')) +
           field(Z('默认方向', 'Direction'), seg('homeSortDirection', [['asc', Z('升序', 'Ascending'), 'arrow-up'], ['desc', Z('降序', 'Descending'), 'arrow-down']])) +
         '</div>' +
-        '<div class="m-list-h"><span>' + Z('分组图标与排序', 'Group icons and order') + '</span><small>' + Z('选择 PNG、JPEG 或 WebP 图片，再保存设置。图标会缩放到 32 像素。', 'Choose a PNG, JPEG or WebP image, then save. Icons are resized to 32 pixels.') + '</small></div>' +
+        '<div class="m-list-h"><span>' + Z('分组图标与排序', 'Group icons and order') + '</span><small>' + Z('点击地球从官网获取图标，或上传图片。', 'Use the globe to find a website icon or upload an image.') + '</small></div>' +
         (gs.length ? '<ol class="m-order">' + gs.map(function (g, i) {
           return '<li class="monitor-surface-secondary"><span class="m-idx">' + (i + 1) + '</span><span class="m-name">' + KC.groupLabel(g, D.groupIcons) + '</span>' +
+            '<button type="button" class="m-icon" data-find-icon="' + esc(g) + '" aria-label="' + Z('从官网获取图标 ', 'Find website icon for ') + esc(g) + '" title="' + Z('从官网获取图标', 'Find website icon') + '">' + icon('globe') + '</button>' +
             '<label class="m-icon m-icon-upload" title="' + Z('选择图标', 'Choose icon') + '">' + icon('image') +
             '<input type="file" accept="image/png,image/jpeg,image/webp" data-group-icon="' + esc(g) + '" aria-label="' + Z('选择图标 ', 'Choose icon for ') + esc(g) + '"></label>' +
             '<button type="button" class="m-icon" data-clear-icon="' + esc(g) + '" aria-label="' + Z('移除图标 ', 'Remove icon for ') + esc(g) + '" title="' + Z('移除图标', 'Remove icon') + '">×</button>' +
@@ -415,26 +416,95 @@
       if (el.dataset.k === 'faviconUrl') { var fi = page.querySelector('.m-fav'); if (fi) fi.src = el.value || '/favicon.svg'; }
       var st = page.querySelector('.m-status'); if (st) { st.className = 'm-status'; st.textContent = statusText(); }
     });
-    async function chooseGroupIcon(group, file) {
-      if (!file) return;
-      var bitmap;
-      page.inert = true;
+    async function iconPng(file) {
+      if (file.size > 2 * 1024 * 1024 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw Error();
+      var bitmap = await createImageBitmap(file);
       try {
-        if (file.size > 2 * 1024 * 1024 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw Error();
-        bitmap = await createImageBitmap(file);
         var canvas = document.createElement('canvas');
         canvas.width = canvas.height = 32;
         var scale = 32 / Math.max(bitmap.width, bitmap.height);
         var width = bitmap.width * scale, height = bitmap.height * scale;
         canvas.getContext('2d').drawImage(bitmap, (32 - width) / 2, (32 - height) / 2, width, height);
-        D.groupIcons = { ...D.groupIcons, [group]: canvas.toDataURL('image/png') };
+        return canvas.toDataURL('image/png');
+      } finally { bitmap.close(); }
+    }
+
+    async function chooseGroupIcon(group, file) {
+      if (!file) return;
+      page.inert = true;
+      try {
+        var png = await iconPng(file);
+        D.groupIcons = { ...D.groupIcons, [group]: png };
         ui.err = ''; ui.msg = '';
       } catch (err) {
         ui.err = Z('请选择 2 MB 以内的 PNG、JPEG 或 WebP 图片。', 'Choose a valid PNG, JPEG or WebP image up to 2 MB.');
-      } finally {
-        if (bitmap) bitmap.close();
-        page.inert = false; render();
+      } finally { page.inert = false; render(); }
+    }
+
+    function findGroupIcon(group) {
+      var dialog = document.createElement('dialog');
+      dialog.className = 'm-favicon-dialog';
+      dialog.setAttribute('aria-labelledby', 'm-favicon-title');
+      dialog.innerHTML = '<form class="m-sub"><h2 id="m-favicon-title">' + esc(group) + ' · ' + Z('获取官网图标', 'Find website icon') + '</h2>' +
+        '<label class="m-label">' + Z('供应商官网', 'Provider website') + '<input class="m-input" name="website" inputmode="url" placeholder="https://example.com" required autofocus></label>' +
+        '<p class="m-help">' + Z('点击获取时，浏览器会把域名发给 Icon Horse 查询。', 'Fetching sends the domain to Icon Horse.') + '</p>' +
+        '<div class="m-btns"><button class="m-btn" type="submit">' + Z('获取预览', 'Fetch preview') + '</button></div>' +
+        '<div class="m-favicon-preview" aria-live="polite"><img width="32" height="32" hidden alt=""><span></span></div>' +
+        '<div class="m-btns"><button type="button" class="m-btn" data-cancel>' + Z('取消', 'Cancel') + '</button>' +
+        '<button type="button" class="m-btn primary" data-use disabled>' + Z('使用此图标', 'Use this icon') + '</button></div></form>';
+      page.after(dialog);
+      var form = dialog.querySelector('form'), input = form.elements.website;
+      var status = dialog.querySelector('[aria-live] span'), img = dialog.querySelector('img');
+      var use = dialog.querySelector('[data-use]'), fetchButton = dialog.querySelector('[type="submit"]');
+      var request;
+      function resetLookup() {
+        if (request) request.abort();
+        request = null;
+        img.hidden = true; img.removeAttribute('src');
+        use.disabled = true; fetchButton.disabled = false; status.textContent = '';
       }
+      input.oninput = resetLookup;
+      form.onsubmit = async function (event) {
+        event.preventDefault();
+        resetLookup();
+        var host;
+        try {
+          var value = input.value.trim();
+          var url = new URL(/^https?:\/\//i.test(value) ? value : 'https://' + value);
+          host = url.hostname;
+          if (url.username || url.password || !/^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+$/i.test(host)) throw Error();
+        } catch (err) {
+          status.textContent = Z('请输入公开的供应商官网域名或网址。', 'Enter a public provider domain or website URL.');
+          return;
+        }
+        var controller = new AbortController();
+        request = controller;
+        var timer = setTimeout(function () { controller.abort(); }, 15000);
+        fetchButton.disabled = true; status.textContent = Z('正在获取…', 'Fetching…');
+        try {
+          var response = await fetch('https://icon.horse/icon/' + encodeURIComponent(host) + '/64?fallback=404', {
+            signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer'
+          });
+          if (!response.ok || response.headers.get('X-Icon-Fallback') === 'true') throw Error();
+          var png = await iconPng(await response.blob());
+          if (request !== controller) return;
+          img.src = png; img.hidden = false; use.disabled = false;
+          status.textContent = host;
+        } catch (err) {
+          if (request === controller) status.textContent = Z('未能获取图标，可重试或手动上传。', 'Could not fetch the icon. Retry or upload an image.');
+        } finally {
+          clearTimeout(timer);
+          if (request === controller) fetchButton.disabled = false;
+        }
+      };
+      dialog.querySelector('[data-cancel]').onclick = function () { dialog.close(); };
+      use.onclick = function () {
+        D.groupIcons = { ...D.groupIcons, [group]: img.src };
+        ui.err = ''; ui.msg = '';
+        dialog.close(); render();
+      };
+      dialog.onclose = function () { resetLookup(); dialog.remove(); };
+      dialog.showModal();
     }
 
     page.addEventListener('change', function (e) {
@@ -475,6 +545,8 @@
       if (/^trafficReset/.test(el.dataset.k)) { render(); refreshTraffic(); }
     });
     page.addEventListener('click', function (e) {
+      var find = e.target.closest('[data-find-icon]');
+      if (find) { findGroupIcon(find.dataset.findIcon); return; }
       var clear = e.target.closest('[data-clear-icon]');
       if (clear) {
         D.groupIcons = { ...D.groupIcons, [clear.dataset.clearIcon]: '' };

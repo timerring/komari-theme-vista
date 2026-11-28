@@ -684,6 +684,12 @@ select.m-input { cursor: pointer; }
 .m-list-h small { font-size: 11.5px; color: var(--monitor-muted); }
 .m-order { list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .m-order li { display: flex; align-items: center; gap: 10px; border-radius: 10px; border-width: 1px; border-style: solid; padding: 8px 10px 8px 14px; }
+.m-favicon-dialog { margin: auto; width: min(390px, calc(100% - 32px)); border: 0; border-radius: 12px; background: var(--monitor-page); color: var(--t-body); }
+.m-favicon-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.m-favicon-dialog .m-label { display: block; }
+.m-favicon-dialog input { margin-top: 4px; }
+.m-favicon-preview { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.m-favicon-preview img[hidden] { display: none; }
 .m-idx { width: 18px; font-family: var(--font-mono); font-size: 11px; color: var(--monitor-muted); }
 .m-name { flex: 1; font-size: 13px; color: var(--t-strong); }
 .m-icon { display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center; border-radius: 9999px; border: 1px solid var(--monitor-border-nested); background: var(--monitor-surface-1); color: var(--t-soft); }
