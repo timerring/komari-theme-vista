@@ -559,7 +559,7 @@
   }
 
   // footer: admin-written content (a small HTML subset, sanitised) with {year} / {sitename} placeholders
-  var DEFAULT_FOOTER = 'Powered by <a href="https://github.com/komari-monitor/komari">Komari Monitor</a>';
+  var DEFAULT_FOOTER = 'Theme by <a href="https://github.com/timerring/komari-theme-vista">Vista</a>';
   var FOOTER_TAGS = { A: 1, B: 1, STRONG: 1, I: 1, EM: 1, SMALL: 1, SPAN: 1, BR: 1, CODE: 1, IMG: 1, U: 1, S: 1 };
   function sanitizeFooter(html) {
     var tpl = document.createElement('template');
@@ -583,13 +583,12 @@
     })(tpl.content);
     var box = document.createElement('div'); box.appendChild(tpl.content); return box.innerHTML;
   }
-  // Komari's theme rules require "Powered by Komari Monitor" to stay: it is always shown, custom content goes above it
   function footerContent(T) {
     var raw = String((S.lang === 'en' && T.footerContentEn.trim() ? T.footerContentEn : T.footerContent) || '').trim();
     var custom = raw ? sanitizeFooter(raw.replace(/\{year\}/g, String(new Date().getFullYear())).replace(/\{sitename\}/g, esc(S.settings.sitename || 'Komari')).replace(/\r?\n/g, '<br>')) : '';
-    var plain = custom.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-    if (custom && /powered by komari monitor/i.test(plain)) return custom;
-    return (custom ? custom + '<br>' : '') + sanitizeFooter(DEFAULT_FOOTER);
+    var credit = sanitizeFooter(DEFAULT_FOOTER);
+    if (custom.includes(credit)) return custom;
+    return (custom ? custom + '<br>' : '') + credit;
   }
 
   // small floating tooltip for elements with data-tip (probe cells); native titles are too slow / tiny there
@@ -1885,7 +1884,7 @@
       return;
     }
     var sc = document.createElement('script');
-    sc.src = '/assets/manage.js?v=1.0.0';
+    sc.src = '/assets/manage.js?v=1.0.1';
     sc.onload = function () { window.KVistaManage(page, KC); };
     sc.onerror = function () { page.innerHTML = '<div class="container"><div class="banner monitor-surface-primary">' + _t('Could not load manage.js', '无法加载 manage.js') + '</div></div>'; };
     document.head.appendChild(sc);
